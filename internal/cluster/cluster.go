@@ -576,6 +576,12 @@ type KeeperStatus struct {
 
 	ForceFail bool `json:"forceFail,omitempty"`
 
+	// NeedsFullResync is set by the sentinel when it removed this keeper's db
+	// because the current master does not have the WAL that db needs.
+	// The next db the sentinel creates for this keeper gets
+	// DBSpec.ForceFullResync, and this flag is cleared.
+	NeedsFullResync bool `json:"needsFullResync,omitempty"`
+
 	CanBeMaster             *bool `json:"canBeMaster,omitempty"`
 	CanBeSynchronousReplica *bool `json:"canBeSynchronousReplica,omitempty"`
 }
@@ -634,6 +640,15 @@ type DBSpec struct {
 	AdditionalReplicationSlots []string `json:"additionalReplicationSlots"`
 	// InitMode defines the db initialization mode. Current modes are: none, new
 	InitMode DBInitMode `json:"initMode,omitempty"`
+	// ForceFullResync makes the keeper do the "resync" InitMode with a full
+	// pg_basebackup, without trying pg_rewind first.
+	// Set by the sentinel on a db that replaces one that could not sync
+	// because the master no longer has the WAL it needs: pg_rewind does not
+	// bring that WAL back, and in the common case (the db is an ancestor of
+	// the master's timeline, e.g. an old master after a clean switchover) it
+	// succeeds as a no-op ("no rewind required"), so the db would be removed
+	// and re-added forever.
+	ForceFullResync bool `json:"forceFullResync,omitempty"`
 	// Init configuration used when InitMode is "new"
 	NewConfig *NewConfig `json:"newConfig,omitempty"`
 	// Point in time recovery init configuration used when InitMode is "pitr"

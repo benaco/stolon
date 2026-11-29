@@ -1185,6 +1185,10 @@ func (s *Sentinel) updateCluster(cd *cluster.ClusterData, pis cluster.ProxiesInf
 					}
 					log.Infow("removing db that won't be able to sync due to missing wals on current master", "db", db.UID, "keeper", db.Spec.KeeperUID)
 					toRemove = append(toRemove, db)
+					// The db that replaces it must not try pg_rewind, see DBSpec.ForceFullResync.
+					if keeper, ok := newcd.Keepers[db.Spec.KeeperUID]; ok {
+						keeper.Status.NeedsFullResync = true
+					}
 				}
 				for _, db := range toRemove {
 					delete(newcd.DBs, db.UID)
@@ -1498,15 +1502,17 @@ func (s *Sentinel) updateCluster(cd *cluster.ClusterData, pis cluster.ProxiesInf
 							UID:        s.UIDFn(),
 							Generation: cluster.InitialGeneration,
 							Spec: &cluster.DBSpec{
-								KeeperUID:    freeKeeper.UID,
-								InitMode:     cluster.DBInitModeResync,
-								Role:         common.RoleStandby,
-								Followers:    []string{},
-								FollowConfig: &cluster.FollowConfig{Type: cluster.FollowTypeInternal, DBUID: wantedMasterDBUID},
+								KeeperUID:       freeKeeper.UID,
+								InitMode:        cluster.DBInitModeResync,
+								ForceFullResync: freeKeeper.Status.NeedsFullResync,
+								Role:            common.RoleStandby,
+								Followers:       []string{},
+								FollowConfig:    &cluster.FollowConfig{Type: cluster.FollowTypeInternal, DBUID: wantedMasterDBUID},
 							},
 						}
+						freeKeeper.Status.NeedsFullResync = false
 						newcd.DBs[db.UID] = db
-						log.Infow("added new standby db", "db", db.UID, "keeper", db.Spec.KeeperUID)
+						log.Infow("added new standby db", "db", db.UID, "keeper", db.Spec.KeeperUID, "forceFullResync", db.Spec.ForceFullResync)
 					}
 				}
 

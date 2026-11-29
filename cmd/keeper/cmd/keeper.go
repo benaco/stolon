@@ -1348,6 +1348,11 @@ func (p *PostgresKeeper) postgresKeeperSM(pctx context.Context) {
 				tryPgrewind = false
 			}
 
+			if tryPgrewind && db.Spec.ForceFullResync {
+				log.Infow("the sentinel requested a full resync since the master doesn't have the wals needed by our previous db, disabling pg_rewind for this resync")
+				tryPgrewind = false
+			}
+
 			// TODO(sgotti) pg_rewind considers databases on the same timeline
 			// as in sync and doesn't check if they diverged at different
 			// position in previous timelines.
