@@ -580,6 +580,9 @@ type KeeperStatus struct {
 	// because the current master does not have the WAL that db needs.
 	// The next db the sentinel creates for this keeper gets
 	// DBSpec.ForceFullResync, and this flag is cleared.
+	// If no db is created for the keeper for a while (e.g. because enough
+	// other standbys exist), the flag stays set, and that later db does a
+	// full resync even if pg_rewind would have worked; this is harmless.
 	NeedsFullResync bool `json:"needsFullResync,omitempty"`
 
 	CanBeMaster             *bool `json:"canBeMaster,omitempty"`
